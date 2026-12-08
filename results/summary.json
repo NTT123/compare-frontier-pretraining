@@ -1,0 +1,48 @@
+{
+ "files": {
+  "A": 1845,
+  "B": 1619
+ },
+ "megabytes": {
+  "A": 5.003618,
+  "B": 5.001369
+ },
+ "license_header_pct": {
+  "A": 8.238482384823849,
+  "B": 88.63495985176034
+ },
+ "organizations": [
+  "Ai2",
+  "Alibaba Qwen",
+  "Baidu",
+  "ByteDance Seed",
+  "Google",
+  "Hugging Face",
+  "IBM",
+  "Liquid AI",
+  "Meta",
+  "Mistral AI",
+  "Moonshot AI",
+  "NVIDIA",
+  "OpenAI",
+  "OpenBMB"
+ ],
+ "params_b": [
+  0.12,
+  299.48
+ ],
+ "released": [
+  "2019-02-14",
+  "2026-10-26"
+ ],
+ "max_near_verbatim_pct": 0.8029647930821495,
+ "loo_rms_pct": 3.437423660583824,
+ "inside_90": 44,
+ "line": {
+  "a": -0.11541420517241896,
+  "b": 1.1297773505314386,
+  "n": 52,
+  "scatter_pct": 3.363308342585535
+ },
+ "file_sampling_noise": 0.3748992656836264
+}

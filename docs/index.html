@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparing frontier pretraining without sharing held-out data or model weights</title>
+<meta name="description" content="Frontier labs can compare their pretrained models by publishing compression ratio scores for their own models and a shared set of open-weight anchor models on their private held-out data. In a pilot with 52 open base models, scores translate between datasets with a typical error of 3.4%.">
+<style>
+  :root {
+    --bg: #fdfdfc; --ink: #1d1d1b; --ink2: #5c5c58; --rule: #e4e3df; --link: #2f5d8a;
+    --grid: #ebeae6; --axis: #9b9a95; --dot: #6e6d68; --band: #b9b8b2; --clay: #cf6a4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b1a; --ink: #ecebe7; --ink2: #a9a8a2; --rule: #353532; --link: #8fb6dc;
+      --grid: #2f2f2c; --axis: #77766f; --dot: #b3b2ab; --band: #6b6a64; --clay: #e08565;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 19px/1.62 Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif; }
+  main { max-width: 700px; margin: 0 auto; padding: 56px 22px 72px; }
+  h1, h2, .date, figcaption, footer, svg { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 34px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; }
+  .date { color: var(--ink2); font-size: 15px; margin: 0 0 30px; }
+  p, li { margin: 0 0 18px; }
+  ol { padding-left: 1.3em; }
+  .todo { border: 1px dashed var(--axis); border-radius: 6px; padding: 26px 18px; text-align: center;
+          color: var(--ink2); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  figure { margin: 28px -60px 30px; }
+  #pilot-chart svg, .f1-panel > svg { width: 100%; height: auto; display: block; }
+  #figure1 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .f1-panel { border: 1px solid var(--rule); border-radius: 8px; padding: 14px 14px 8px; min-width: 0;
+              font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .f1-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .f1-title { font-size: 17px; font-weight: 650; }
+  .f1-sub { color: var(--ink2); text-align: right; }
+  .f1-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 10px; min-height: 2.7em; align-content: flex-start; }
+  .f1-key { display: flex; align-items: center; gap: 5px; }
+  svg .f1-clay { fill: var(--clay); stroke: var(--clay); } svg .f1-gray { fill: var(--dot); stroke: var(--axis); }
+  svg .f1-dot { stroke: var(--bg); stroke-width: 1.5; }
+  svg .f1-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+  svg .f1-ring { fill: var(--bg); stroke: var(--ink); stroke-width: 1.1; }
+  svg .f1-stripe { stroke: var(--bg); stroke-width: 1.1; }
+  svg .f1-name { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  figcaption a { color: inherit; overflow-wrap: anywhere; }
+  figcaption { color: var(--ink2); font-size: 14px; line-height: 1.45; margin: 8px 60px 0; }
+  footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 18px; color: var(--ink2);
+           font-size: 15px; line-height: 1.55; }
+  svg .ink { fill: var(--ink); } svg .ink2 { fill: var(--ink2); }
+  svg .grid line { stroke: var(--grid); } svg .grid line.axis, svg line.axis { stroke: var(--axis); }
+  svg .band { fill: var(--band); fill-opacity: 0.35; }
+  svg .fit { stroke: var(--axis); stroke-width: 1.6; }
+  svg .leader { stroke: var(--grid); }
+  svg .dot { fill: var(--dot); fill-opacity: 0.9; }
+  @media (max-width: 860px) { figure { margin: 28px 0 30px; } figcaption { margin: 8px 0 0; } }
+</style>
+</head>
+<body>
+<main>
+<article>
+<h1>Comparing frontier pretraining without sharing held-out data or model weights</h1>
+<p class="date"><time datetime="2026-12-14">December 14, 2026</time></p>
+<p class="summary"><strong>Summary:</strong> Frontier labs can compare the capabilities of their pretrained models by publishing compression ratio scores, measured on their own private held-out data, for both their internal models and a common set of open-weight models. The open-weight models act as anchors that let us translate scores from one private held-out dataset to another, with a typical error of 3.4% in our pilot experiment.</p>
+<h2>Introduction</h2>
+<p>Frontier AI labs are locked in a race to develop ever more powerful AI models. They are investing heavily in recursive self-improvement (RSI) to improve their models faster. This can quickly get out of control: with full RSI, there is no human in the loop to monitor and understand what is going on with the model.</p>
+<p>Labs are proposing ways to pace the AI frontier and prevent a deadly race. For this to work, each lab needs to know where the others stand in model capabilities, so it can see that the gaps between labs are small and that there is no need to speed up even further.</p>
+<p>Recently, OpenAI chief scientist Jakub Pachocki argued that improvements in pretraining can unlock new capabilities and thus increase risk, and that frontier labs should therefore pace pretraining development. Alongside this argument, OpenAI released its models' pretraining eval losses on its private codebase. Anthropic followed by releasing the pretraining eval losses of its own models on its own private codebase.</p>
+<figure>
+  <div id="figure1"></div>
+  <figcaption>Figure 1. Pretraining loss over time at Anthropic and at OpenAI, redrawn from Figure 1 of Anthropic's post. Anthropic's caption: “Pretraining loss over time. The datasets and units differ, so heights are not comparable between OpenAI and Anthropic. The lowest-loss internal Anthropic model on this plot is our most capable internally deployed model. Note that we measured the losses for Claude 1, Claude 3 Opus, and Claude 3.7 Sonnet on a near-final checkpoint (not the one released). Claude models are dated at internal release, except for Claude 1 and Claude 2, which are dated at public release. Fable 5.1 is dated at an earlier internal version of that model.” Source: <a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier">https://www.anthropic.com/research/measuring-capabilities-pacing-frontier</a></figcaption>
+</figure>
+<p>Two problems arise. First, the two companies measure their models in different units: OpenAI reports the log of per-token perplexity, while Anthropic's post says only that its unit differs. Second, each company scores its models on its own private held-out data. As a result, the scores cannot be compared directly.</p>
+<p>In this article, we propose a two-part solution to these problems:</p>
+<p><strong>Compression ratio as a shared metric.</strong> Labs should agree on a shared metric and unit for model performance. We propose compression ratio, which measures how well a model can compress data and is a good proxy for intelligence. It is defined as the size of the data in bits divided by the negative log-likelihood of the data in bits, which is simply 8 divided by the bits-per-byte score. We prefer compression ratio because it has a natural interpretation.</p>
+<p><strong>Open-weight models as anchors.</strong> To make scores translatable from one private held-out dataset to another, each lab should also release the scores of open-weight models on its private held-out dataset. These open-weight models act as anchors that let us align the scores of private models on the same graph. In the pilot experiment below, we show that fitting a straight line on log scales lets us convert scores from one held-out dataset to another with a typical error of 3.4%.</p>
+<p>A side benefit of using open-weight models as anchors is that they also let us measure the gap between frontier labs' private models and public open-weight models.</p>
+<h2>Pilot experiment</h2>
+<p><em>Hypothesis.</em> We hypothesize that a simple function can map compression ratio scores from one held-out dataset to another.</p>
+<p><em>Data.</em> We use two public codebase releases: PyTorch v1.13 as Lab A's held-out dataset and TensorFlow v2.11 as Lab B's. We picked these two repositories because both are ML libraries with a similar purpose, which mimics the internal private held-out datasets at OpenAI and Anthropic. Both releases predate ChatGPT, which limits contamination by AI-generated code. From each repository, we randomly sample files and keep the first 4 KB of each, 5 MB in total per lab (1,845 files from PyTorch and 1,619 from TensorFlow).</p>
+<p><em>Open-weight models.</em> We use 52 open base models ranging from 0.1 to 300 billion parameters. To avoid issues caused by memorization, we exclude models that have memorized more than 1% of the files in our data. To avoid issues caused by post-training, we use only base models, meaning checkpoints released before any instruction tuning (SFT) or reinforcement learning.</p>
+<p><em>Measurements.</em> For each model, we measure the compression ratio score on both datasets.</p>
+<figure>
+  <div id="pilot-chart"></div>
+  <figcaption>Figure 2. Compression ratios of the 52 open-weight anchor models on the two held-out sets, with the fitted line and its 90% prediction band (top), and each model's leave-one-out error (bottom).</figcaption>
+</figure>
+<p><em>Results.</em> The scores line up closely. On log scales, the relationship is log CR(B) = −0.115 + 1.130 × log CR(A), where CR(A) and CR(B) are the compression ratios on holdout sets A and B, and log is the natural logarithm. The typical (root-mean-square) leave-one-out error is 3.4%; 44 of 52 models (85%) fall inside their 90% prediction interval, a little under the 90% promised.</p>
+<p><em>Limitations.</em> Because the two held-out datasets are different, no function can map compression ratio scores from one to the other perfectly; some error is irreducible. Our method therefore cannot distinguish models whose scores differ by less than this error, which is about 3.4% in our pilot.</p>
+<h2>Proposal</h2>
+<p>Based on the pilot results, we propose a simple set of actions that OpenAI and Anthropic can take to align their pretraining scores without sharing their private held-out datasets:</p>
+<ol>
+<li>
+<p><em>Agree on the anchors.</em> The two labs agree on the set of open-weight models to use as anchors. To be reliable, the anchors should be as diverse in organization and architecture as possible, and as close to the frontier as possible.</p>
+</li>
+<li>
+<p><em>Score and publish.</em> Each lab scores the anchor models and its own private models on its private held-out dataset, and publishes the scores. A line can then be fitted to the two labs' anchor scores.</p>
+</li>
+<li>
+<p><em>Repeat over time.</em> The labs repeat steps 1 and 2 for new pretrained models.</p>
+</li>
+</ol>
+<p>These actions cost the labs very little, and all they give away is a list of evaluation scores. In return, each lab can compare its pretraining performance against the other's.</p>
+</article>
+
+<footer>
+  The code, a script that rebuilds the two held-out sets, per-file scores for the 52 open-weight anchor models, and a table of the models with their attributes are available at
+  <a href="https://github.com/NTT123/compare-frontier-pretraining">github.com/NTT123/compare-frontier-pretraining</a>.
+  Running <code>python -m anchors.analysis</code> reproduces the pilot's results from those scores.
+</footer>
+</main>
+<script src="figure1-data.js"></script>
+<script src="figure1.js"></script>
+<script src="data.js"></script>
+<script src="chart.js"></script>
+</body>
+</html>
