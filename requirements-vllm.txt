@@ -1,0 +1,5 @@
+# A separate environment for the vllm engine (the two largest models); the versions the pilot used.
+vllm==0.34.0
+transformers==5.22.2
+numpy
+scipy

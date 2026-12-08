@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparing frontier pretraining without sharing held-out data or model weights</title>
+<meta name="description" content="Two frontier labs can compare their pretrained models by evaluating a shared panel of open models on their own private holdouts and exchanging only the scores. Tested in a pilot with 52 open base models.">
+<style>
+  :root {
+    --bg: #fdfdfc; --ink: #1d1d1b; --ink2: #5c5c58; --rule: #e4e3df; --link: #2f5d8a;
+    --grid: #ebeae6; --axis: #9b9a95; --dot: #6e6d68; --band: #b9b8b2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b1a; --ink: #ecebe7; --ink2: #a9a8a2; --rule: #353532; --link: #8fb6dc;
+      --grid: #2f2f2c; --axis: #77766f; --dot: #b3b2ab; --band: #6b6a64;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 19px/1.62 Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif; }
+  main { max-width: 700px; margin: 0 auto; padding: 56px 22px 72px; }
+  h1, h2, .date, figcaption, footer, svg { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 34px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; }
+  .date { color: var(--ink2); font-size: 15px; margin: 0 0 30px; }
+  p, li { margin: 0 0 18px; }
+  ol { padding-left: 1.3em; }
+  a { color: var(--link); }
+  figure { margin: 28px -60px 30px; }
+  #pilot-chart svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--ink2); font-size: 14px; line-height: 1.45; margin: 8px 60px 0; }
+  footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 18px; color: var(--ink2);
+           font-size: 15px; line-height: 1.55; }
+  svg .ink { fill: var(--ink); } svg .ink2 { fill: var(--ink2); }
+  svg .grid line { stroke: var(--grid); } svg .grid line.axis, svg line.axis { stroke: var(--axis); }
+  svg .band { fill: var(--band); fill-opacity: 0.35; }
+  svg .fit { stroke: var(--axis); stroke-width: 1.6; }
+  svg .leader { stroke: var(--grid); }
+  svg .dot { fill: var(--dot); fill-opacity: 0.9; }
+  @media (max-width: 860px) { figure { margin: 28px 0 30px; } figcaption { margin: 8px 0 0; } }
+</style>
+</head>
+<body>
+<main>
+<article>
+<h1>Comparing frontier pretraining without sharing held-out data or model weights</h1>
+<p class="date"><time datetime="2026-12-08">December 8, 2026</time></p>
+
+<h2>The problem</h2>
+<p>Frontier AI labs are racing against each other, and this race is dangerous. Once AI systems become capable enough to help build their successors, recursive self-improvement could push progress past the point where anyone can safely control it. Because of this, labs need ways to pace their progress through concrete commitments, such as stronger safeguards or a pause once a model crosses a capability threshold. However, to make such commitments work in practice, each lab needs to know where the others stand so that slowing down does not let a competitor get far ahead. Since most new capabilities begin in pretraining, pretraining is the first thing we should measure.</p>
+<p>Currently, there is no way for one lab to directly compare its pretraining against another's. The most direct measure of a pretrained model is its loss on unseen text, which each lab computes on its own private held-out dataset. Because no lab can share its private data, the resulting numbers are measured on different datasets and cannot be compared directly. Public benchmarks do not solve this issue either: they are often saturated, contaminated, or tuned for, and they mainly evaluate post-trained behavior rather than pretraining itself.</p>
+<p>In this article, we present a simple way to work around this problem. Two frontier labs can check whether their pretrained models are ahead of or behind each other's by scoring a shared set of open models on their own private holdouts. Each lab only needs to exchange those open-model scores together with one score for its own model on its own data. In our pilot with 52 open base models, scores on one dataset predicted scores on the other with a typical error of 3.4%. Based on this result, we propose that OpenAI and Anthropic adopt this method as a standing, low-cost way to track the pretraining frontier.</p>
+
+<h2>The main ideas</h2>
+<p><strong>Compression ratio as the metric.</strong> We measure each model by its compression ratio, which is how many times smaller it can compress the text. Specifically, it equals 8 divided by bits per byte (the total negative log-likelihood in bits per UTF-8 byte). Because we normalize by bytes instead of tokens, models with different tokenizers can be compared on the same scale.</p>
+<p><strong>Open-weight models as a shared ruler.</strong> Each lab scores the same panel of open models on its own private holdout. Since both labs evaluate the exact same set of models, their two sets of scores can be lined up. If the open models' scores on lab A's data and lab B's data lie along a smooth curve, we can use that curve to convert any score on A into a predicted score on B.</p>
+<p>With this mapping, a lab can place its own closed model on the other lab's scale without either side revealing its private data or model weights. The only thing each lab shares is a short list of numbers: the scores of the open models and one score for its own model, all computed on its own holdout.</p>
+<p>There is also a useful side benefit. Because each closed model is evaluated alongside open models, we immediately see how it compares to the open-weight frontier. If these scores are published, anyone can track how far ahead frontier labs are relative to open models, and whether that gap is growing or shrinking over time.</p>
+
+<h2>Pilot experiment</h2>
+<p>To test whether this idea actually works without real private data, we used two large public codebases to stand in for two labs' private holdouts: PyTorch v1.13 for lab A and TensorFlow v2.11 for lab B. From each repository, we took the first 4 KB of randomly chosen source files until we had 5 MB per side, giving 1,845 PyTorch files and 1,619 TensorFlow files. This setup is close to what two labs' internal codebases might look like. Both are large deep learning frameworks in the same field, written mainly in C++ and Python, but they were developed by different teams, so their coding styles and conventions are quite different. For example, 89% of the TensorFlow files begin with a license header, compared to only 8% of the PyTorch files.</p>
+<p>For the ruler, we collected 52 open base models from 14 organizations, ranging from GPT-2 (2019) to models released in late 2026, with sizes from 0.1 to 300 billion parameters. Every model was evaluated under the exact same setup: the same text, the same byte count, and one fixed rule for the starting token placed before each file.</p>
+
+<h2>Results</h2>
+<p>The open models line up quite closely. On a log-log scale, their compression ratio on TensorFlow follows a straight line against their compression ratio on PyTorch: log B = −0.115 + 1.130 · log A.</p>
+<figure>
+  <div id="pilot-chart"></div>
+  <figcaption>PyTorch v1.13 and TensorFlow v2.11, first 4 KB of randomly chosen source files, 5 MB per side · 52 open base models · compression ratio = 8 / bits per byte</figcaption>
+</figure>
+<p><strong>Leave-one-out error.</strong> To measure out-of-sample accuracy, we refitted the line 52 times, leaving one model out each time and predicting its TensorFlow score from the other 51 models. The typical error (RMS) was 3.4%, and 44 of 52 models (85%) fell inside their 90% prediction interval, slightly lower than the expected 90%.</p>
+<p><strong>Limitations.</strong> Because the two labs' holdouts are different datasets, no mapping between them can be exact. Depending on what data a model was trained on, it will perform slightly better or worse on one holdout than the fitted line predicts. Using larger holdouts or adding more open models will not remove this scatter. As a result, this method can only reliably detect gaps that are clearly larger than the scatter around the line (3.4% in our pilot).</p>
+
+<h2>Proposal</h2>
+<p>We propose that OpenAI and Anthropic run this comparison together, each on its own private holdout, in five steps:</p>
+<ol>
+  <li><strong>Agree on the ruler.</strong> Pick a shared panel of open base models covering many different families and reaching as close to the frontier as possible. Fix the scoring rules and share one reference scoring script so that both labs measure the exact same thing.</li>
+  <li><strong>Check the setup.</strong> First, both labs score the panel on a shared public dataset. Their numbers should match; any mismatch will expose setup or implementation bugs before any private data is involved.</li>
+  <li><strong>Score privately.</strong> Each lab evaluates the panel together with its own latest pretrained model on its private holdout. Nothing leaves either lab except the panel's scores and one score for its own model.</li>
+  <li><strong>Exchange and map.</strong> The two labs swap the scores from step 3. Each fits the line in both directions and places both closed models on both holdouts, along with prediction intervals.</li>
+  <li><strong>Repeat over time.</strong> Rerun the comparison at every major pretraining milestone, adding new open models to the panel as they come out so that the ruler stays close to the frontier.</li>
+</ol>
+<p>Both the cost and the risk are very low. Scoring a panel of open models takes very little compute compared to the evaluations frontier labs already run regularly, and the only thing that leaves either lab's security boundary is a short list of numbers. In return, each lab learns where its pretraining stands compared to the other's, measured on both labs' held-out data.</p>
+</article>
+
+<footer>
+  All the code, data, per-file scores for the 52 models, and a table of the models with their attributes are available at
+  <a href="https://github.com/NTT123/compare-frontier-pretraining">github.com/NTT123/compare-frontier-pretraining</a>.
+  Running <code>python -m ruler.analysis</code> reproduces every number in this article from those scores.
+</footer>
+</main>
+<script src="data.js"></script>
+<script src="chart.js"></script>
+</body>
+</html>
